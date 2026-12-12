@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "Fonik API",
-    "description": "REST API for user accounts, phone listings, and shopping baskets.",
+    "description": "REST API for user accounts, phone listings, shopping baskets, and private messages.",
     "version": "1.0.0"
   },
   "servers": [
@@ -12,21 +12,38 @@
     }
   ],
   "tags": [
-    { "name": "Auth", "description": "Registration and session management" },
-    { "name": "Phones", "description": "Phone listings and basket operations" },
-    { "name": "Users", "description": "User profiles and user-related listings" }
+    {
+      "name": "Auth",
+      "description": "Registration and session management"
+    },
+    {
+      "name": "Phones",
+      "description": "Phone listings and basket operations"
+    },
+    {
+      "name": "Users",
+      "description": "User profiles and user-related listings"
+    },
+    {
+      "name": "Conversations",
+      "description": "Private chats about phone listings."
+    }
   ],
   "paths": {
     "/auth/register": {
       "post": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "summary": "Register a user",
         "description": "Creates an account and starts a session. Session credentials are set as HTTP-only cookies.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/RegisterRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
             }
           }
         },
@@ -34,27 +51,41 @@
           "201": {
             "description": "User registered; session cookies are set.",
             "headers": {
-              "Set-Cookie": { "$ref": "#/components/headers/SessionCookies" }
+              "Set-Cookie": {
+                "$ref": "#/components/headers/SessionCookies"
+              }
             },
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/User" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     },
     "/auth/login": {
       "post": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "summary": "Log in",
         "description": "Creates a new session and sets HTTP-only session cookies. A user's previous session is removed.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/LoginRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
             }
           }
         },
@@ -62,98 +93,162 @@
           "200": {
             "description": "Login successful; session cookies are set.",
             "headers": {
-              "Set-Cookie": { "$ref": "#/components/headers/SessionCookies" }
+              "Set-Cookie": {
+                "$ref": "#/components/headers/SessionCookies"
+              }
             },
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/LoginResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "description": "Invalid email or password.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
             }
           },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     },
     "/auth/logout": {
       "post": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "summary": "Log out",
         "description": "Deletes the current session when a session cookie is present and clears the session cookies.",
         "responses": {
-          "204": { "description": "Logged out; session cookies are cleared." },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "204": {
+            "description": "Logged out; session cookies are cleared."
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     },
     "/auth/refresh": {
       "post": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "summary": "Refresh the session",
         "description": "Uses the refreshToken and sessionId cookies to rotate the session and set new cookies.",
-        "security": [{ "refreshTokenCookie": [], "sessionIdCookie": [] }],
+        "security": [
+          {
+            "refreshTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Session refreshed; new session cookies are set.",
             "headers": {
-              "Set-Cookie": { "$ref": "#/components/headers/SessionCookies" }
+              "Set-Cookie": {
+                "$ref": "#/components/headers/SessionCookies"
+              }
             },
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Message" },
-                "example": { "message": "Refresh success!" }
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                },
+                "example": {
+                  "message": "Refresh success!"
+                }
               }
             }
           },
           "401": {
             "description": "Missing, invalid, or expired session credentials.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
             }
           },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     },
     "/phones": {
       "get": {
-        "tags": ["Phones"],
+        "tags": [
+          "Phones"
+        ],
         "summary": "List phone listings",
         "description": "Returns a paginated public catalog. When authenticated, the current user's own listings are excluded.",
-        "security": [{ "accessTokenCookie": [], "sessionIdCookie": [] }, {}],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          },
+          {}
+        ],
         "parameters": [
-          { "$ref": "#/components/parameters/Page" },
-          { "$ref": "#/components/parameters/PhonePerPage" }
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PhonePerPage"
+          }
         ],
         "responses": {
           "200": {
             "description": "Paginated phone listings.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/PhonePage" }
+                "schema": {
+                  "$ref": "#/components/schemas/PhonePage"
+                }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       },
       "post": {
-        "tags": ["Phones"],
+        "tags": [
+          "Phones"
+        ],
         "summary": "Create a phone listing",
         "description": "Creates a listing for the authenticated user. Send the photo as a multipart file; accepted image types are JPG, PNG, WEBP, or GIF (up to 2 MB).",
-        "security": [{ "accessTokenCookie": [], "sessionIdCookie": [] }],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "multipart/form-data": {
-              "schema": { "$ref": "#/components/schemas/CreatePhoneRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/CreatePhoneRequest"
+              }
             }
           }
         },
@@ -161,44 +256,78 @@
           "201": {
             "description": "Listing created.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/Phone" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Phone"
+                }
+              }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     },
     "/phones/my": {
       "get": {
-        "tags": ["Phones"],
+        "tags": [
+          "Phones"
+        ],
         "summary": "List my phone listings",
-        "security": [{ "accessTokenCookie": [], "sessionIdCookie": [] }],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
         "parameters": [
-          { "$ref": "#/components/parameters/Page" },
-          { "$ref": "#/components/parameters/PhonePerPage" }
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PhonePerPage"
+          }
         ],
         "responses": {
           "200": {
             "description": "Paginated listings owned by the current user.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/PhonePage" }
+                "schema": {
+                  "$ref": "#/components/schemas/PhonePage"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     },
     "/phones/basket": {
       "get": {
-        "tags": ["Phones"],
+        "tags": [
+          "Phones"
+        ],
         "summary": "Get my basket",
         "description": "Returns the phone listings currently in the authenticated user's basket.",
-        "security": [{ "accessTokenCookie": [], "sessionIdCookie": [] }],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Basket phone listings.",
@@ -206,54 +335,91 @@
               "application/json": {
                 "schema": {
                   "type": "array",
-                  "items": { "$ref": "#/components/schemas/Phone" }
+                  "items": {
+                    "$ref": "#/components/schemas/Phone"
+                  }
                 }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
             "description": "User not found.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
             }
           },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     },
     "/phones/{phoneId}": {
-      "parameters": [{ "$ref": "#/components/parameters/PhoneId" }],
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PhoneId"
+        }
+      ],
       "get": {
-        "tags": ["Phones"],
+        "tags": [
+          "Phones"
+        ],
         "summary": "Get a phone listing",
         "responses": {
           "200": {
             "description": "Phone listing.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/Phone" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Phone"
+                }
+              }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "404": {
             "description": "Phone not found.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
             }
           },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       },
       "patch": {
-        "tags": ["Phones"],
+        "tags": [
+          "Phones"
+        ],
         "summary": "Update a phone listing",
         "description": "Updates a listing owned by the authenticated user. Send a replacement photo as a multipart file (up to 2 MB).",
-        "security": [{ "accessTokenCookie": [], "sessionIdCookie": [] }],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "multipart/form-data": {
-              "schema": { "$ref": "#/components/schemas/UpdatePhoneRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePhoneRequest"
+              }
             }
           }
         },
@@ -261,149 +427,262 @@
           "200": {
             "description": "Updated listing.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/Phone" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Phone"
+                }
+              }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
             "description": "Phone not found or not owned by the current user.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
             }
           },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       },
       "delete": {
-        "tags": ["Phones"],
+        "tags": [
+          "Phones"
+        ],
         "summary": "Delete a phone listing",
-        "security": [{ "accessTokenCookie": [], "sessionIdCookie": [] }],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Listing deleted.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Message" },
-                "example": { "message": "Phone listing deleted successfully" }
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                },
+                "example": {
+                  "message": "Phone listing deleted successfully"
+                }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "403": {
             "description": "The listing belongs to another user.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
             }
           },
           "404": {
             "description": "Phone not found.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
             }
           },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     },
     "/phones/{phoneId}/basket": {
-      "parameters": [{ "$ref": "#/components/parameters/PhoneId" }],
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PhoneId"
+        }
+      ],
       "post": {
-        "tags": ["Phones"],
+        "tags": [
+          "Phones"
+        ],
         "summary": "Add a phone to my basket",
-        "security": [{ "accessTokenCookie": [], "sessionIdCookie": [] }],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Phone added to basket.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Message" },
-                "example": { "message": "Phone added to basket" }
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                },
+                "example": {
+                  "message": "Phone added to basket"
+                }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       },
       "delete": {
-        "tags": ["Phones"],
+        "tags": [
+          "Phones"
+        ],
         "summary": "Remove a phone from my basket",
-        "security": [{ "accessTokenCookie": [], "sessionIdCookie": [] }],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Phone removed from basket.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Message" },
-                "example": { "message": "Phone removed from basket" }
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                },
+                "example": {
+                  "message": "Phone removed from basket"
+                }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     },
     "/users": {
       "get": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "summary": "List users",
         "description": "Returns public user fields only; email, password, and basket contents are omitted. Defaults: page 1, 20 users per page; maximum 100.",
         "parameters": [
-          { "$ref": "#/components/parameters/Page" },
-          { "$ref": "#/components/parameters/UserPerPage" }
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/UserPerPage"
+          }
         ],
         "responses": {
           "200": {
             "description": "Paginated public users.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/UserPage" }
+                "schema": {
+                  "$ref": "#/components/schemas/UserPage"
+                }
               }
             }
           },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     },
     "/users/me": {
       "get": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "summary": "Get my profile",
-        "security": [{ "accessTokenCookie": [], "sessionIdCookie": [] }],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Current user's profile.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/CurrentUserResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUserResponse"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
             "description": "User not found.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
             }
           },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       },
       "patch": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "summary": "Update my profile",
         "description": "Updates the username and/or avatar. Username must be 2-32 characters. Avatar images must be at most 2 MB.",
-        "security": [{ "accessTokenCookie": [], "sessionIdCookie": [] }],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "multipart/form-data": {
-              "schema": { "$ref": "#/components/schemas/UpdateProfileRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileRequest"
+              }
             }
           }
         },
@@ -412,33 +691,54 @@
             "description": "Updated profile.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/CurrentUserResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUserResponse"
+                }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
             "description": "User not found.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
             }
           },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     },
     "/users/avatar": {
       "patch": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "summary": "Update my avatar",
         "description": "Uploads an image file (JPG, PNG, WEBP, or GIF; up to 2 MB) using the avatar field.",
-        "security": [{ "accessTokenCookie": [], "sessionIdCookie": [] }],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "multipart/form-data": {
-              "schema": { "$ref": "#/components/schemas/AvatarUploadRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/AvatarUploadRequest"
+              }
             }
           }
         },
@@ -447,126 +747,612 @@
             "description": "Avatar updated.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/AvatarResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarResponse"
+                }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     },
     "/users/me/phones-in-basket": {
       "get": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "summary": "List my basket with pagination",
-        "security": [{ "accessTokenCookie": [], "sessionIdCookie": [] }],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
         "parameters": [
-          { "$ref": "#/components/parameters/Page" },
-          { "$ref": "#/components/parameters/UserBasketPerPage" }
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/UserBasketPerPage"
+          }
         ],
         "responses": {
           "200": {
             "description": "Paginated basket listings.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/PhonePage" }
+                "schema": {
+                  "$ref": "#/components/schemas/PhonePage"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     },
     "/users/basket/{phoneId}": {
-      "parameters": [{ "$ref": "#/components/parameters/PhoneId" }],
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PhoneId"
+        }
+      ],
       "post": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "summary": "Add a phone to my basket",
         "description": "Alias for POST /phones/{phoneId}/basket.",
-        "security": [{ "accessTokenCookie": [], "sessionIdCookie": [] }],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Phone added to basket.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Message" },
-                "example": { "message": "Phone added to basket" }
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                },
+                "example": {
+                  "message": "Phone added to basket"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       },
       "delete": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "summary": "Remove a phone from my basket",
         "description": "Alias for DELETE /phones/{phoneId}/basket.",
-        "security": [{ "accessTokenCookie": [], "sessionIdCookie": [] }],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Phone removed from basket.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Message" },
-                "example": { "message": "Phone removed from basket" }
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                },
+                "example": {
+                  "message": "Phone removed from basket"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     },
     "/users/{id}/phones": {
       "get": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "summary": "List a user's phone listings",
         "parameters": [
-          { "$ref": "#/components/parameters/UserId" },
-          { "$ref": "#/components/parameters/Page" },
-          { "$ref": "#/components/parameters/UserBasketPerPage" }
+          {
+            "$ref": "#/components/parameters/UserId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/UserBasketPerPage"
+          }
         ],
         "responses": {
           "200": {
             "description": "Paginated listings for the specified user.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/PhonePage" }
+                "schema": {
+                  "$ref": "#/components/schemas/PhonePage"
+                }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     },
     "/users/{id}": {
       "get": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "summary": "Get a public user profile",
         "description": "Email, password, and basket contents are not returned.",
-        "parameters": [{ "$ref": "#/components/parameters/UserId" }],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserId"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Public user profile.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/PublicUserResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/PublicUserResponse"
+                }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "404": {
             "description": "User not found.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
             }
           },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/conversations": {
+      "get": {
+        "tags": [
+          "Conversations"
+        ],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
+        "summary": "List conversations for the signed-in buyer or seller",
+        "description": "Newest activity first. Empty chats appear last.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "name": "perPage",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Conversation list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationInputError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Conversations"
+        ],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
+        "summary": "Start or reopen a conversation about a listing",
+        "description": "The listing owner cannot start a chat with themselves.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "phoneId"
+                ],
+                "properties": {
+                  "phoneId": {
+                    "type": "string",
+                    "pattern": "^[a-fA-F0-9]{24}$",
+                    "example": "665ab1234567890123456789"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Existing conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Conversation created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationInputError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Phone or seller not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}/messages": {
+      "get": {
+        "tags": [
+          "Conversations"
+        ],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
+        "summary": "Get message history",
+        "description": "Newest messages first. Reading history does not update readAt.",
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$",
+              "example": "665ab1234567890123456781"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "name": "perPage",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Message history.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationMessagePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationInputError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Conversation not found or inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Conversations"
+        ],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
+        "summary": "Send a message as a conversation participant",
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$",
+              "example": "665ab1234567890123456781"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "example": "Is the phone still available?"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Message sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationMessage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationInputError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Conversation not found or inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}/read": {
+      "patch": {
+        "tags": [
+          "Conversations"
+        ],
+        "security": [
+          {
+            "accessTokenCookie": [],
+            "sessionIdCookie": []
+          }
+        ],
+        "summary": "Mark incoming messages as read",
+        "description": "Includes the specified message and earlier incoming messages in this chat. Existing read times are preserved. Repeating the request can return zero.",
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$",
+              "example": "665ab1234567890123456781"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "lastReadMessageId"
+                ],
+                "properties": {
+                  "lastReadMessageId": {
+                    "type": "string",
+                    "pattern": "^[a-fA-F0-9]{24}$",
+                    "example": "665ab1234567890123456790"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Number of newly read messages.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "modifiedCount"
+                  ],
+                  "properties": {
+                    "modifiedCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "example": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationInputError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Conversation inaccessible or message not found in this chat.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     }
@@ -597,25 +1383,44 @@
         "name": "page",
         "in": "query",
         "description": "Page number (minimum 1).",
-        "schema": { "type": "integer", "minimum": 1, "default": 1 }
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
       },
       "PhonePerPage": {
         "name": "perPage",
         "in": "query",
         "description": "Phone listings per page (1-50; default 12).",
-        "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 12 }
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "default": 12
+        }
       },
       "UserPerPage": {
         "name": "perPage",
         "in": "query",
         "description": "Users per page (default 20; maximum 100).",
-        "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 20
+        }
       },
       "UserBasketPerPage": {
         "name": "perPage",
         "in": "query",
         "description": "Items per page (1-100; default 12).",
-        "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 12 }
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 12
+        }
       },
       "PhoneId": {
         "name": "phoneId",
@@ -644,55 +1449,88 @@
         "in": "cookie",
         "required": true,
         "description": "Session ID cookie set by login or registration.",
-        "schema": { "type": "string" }
+        "schema": {
+          "type": "string"
+        }
       },
       "RefreshTokenCookie": {
         "name": "refreshToken",
         "in": "cookie",
         "required": true,
         "description": "Refresh token cookie set by login or registration.",
-        "schema": { "type": "string" }
+        "schema": {
+          "type": "string"
+        }
       }
     },
     "headers": {
       "SessionCookies": {
         "description": "Sets accessToken, refreshToken, and sessionId as HTTP-only, secure, SameSite=None cookies.",
-        "schema": { "type": "string" }
+        "schema": {
+          "type": "string"
+        }
       }
     },
     "responses": {
       "BadRequest": {
         "description": "Invalid request data.",
         "content": {
-          "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
         }
       },
       "Unauthorized": {
         "description": "Authentication is missing or invalid.",
         "content": {
-          "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
         }
       },
       "ServerError": {
         "description": "Unexpected server error.",
         "content": {
-          "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
         }
       }
     },
     "schemas": {
       "Error": {
         "type": "object",
-        "properties": { "message": { "type": "string", "example": "Phone not found" } }
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Phone not found"
+          }
+        }
       },
       "Message": {
         "type": "object",
-        "required": ["message"],
-        "properties": { "message": { "type": "string" } }
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        }
       },
       "RegisterRequest": {
         "type": "object",
-        "required": ["username", "email", "password"],
+        "required": [
+          "username",
+          "email",
+          "password"
+        ],
         "properties": {
           "username": {
             "type": "string",
@@ -717,7 +1555,10 @@
       },
       "LoginRequest": {
         "type": "object",
-        "required": ["email", "password"],
+        "required": [
+          "email",
+          "password"
+        ],
         "properties": {
           "email": {
             "type": "string",
@@ -737,39 +1578,92 @@
       "User": {
         "type": "object",
         "properties": {
-          "_id": { "type": "string", "example": "507f1f77bcf86cd799439011" },
-          "username": { "type": "string", "example": "Alex" },
-          "email": { "type": "string", "format": "email", "example": "alex@example.com" },
-          "avatar": { "type": "string", "format": "uri" },
-          "phonesInBasket": { "type": "array", "items": { "type": "string" } },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "updatedAt": { "type": "string", "format": "date-time" },
-          "__v": { "type": "integer" }
+          "_id": {
+            "type": "string",
+            "example": "507f1f77bcf86cd799439011"
+          },
+          "username": {
+            "type": "string",
+            "example": "Alex"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "alex@example.com"
+          },
+          "avatar": {
+            "type": "string",
+            "format": "uri"
+          },
+          "phonesInBasket": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "__v": {
+            "type": "integer"
+          }
         }
       },
       "PublicUser": {
         "type": "object",
         "properties": {
-          "_id": { "type": "string" },
-          "username": { "type": "string" },
-          "avatar": { "type": "string", "format": "uri" },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "updatedAt": { "type": "string", "format": "date-time" }
+          "_id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": "string",
+            "format": "uri"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
       },
       "CurrentUserResponse": {
         "type": "object",
-        "required": ["user"],
-        "properties": { "user": { "$ref": "#/components/schemas/User" } }
+        "required": [
+          "user"
+        ],
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        }
       },
       "PublicUserResponse": {
         "type": "object",
-        "required": ["user"],
-        "properties": { "user": { "$ref": "#/components/schemas/PublicUser" } }
+        "required": [
+          "user"
+        ],
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/PublicUser"
+          }
+        }
       },
       "LoginResponse": {
         "allOf": [
-          { "$ref": "#/components/schemas/User" },
+          {
+            "$ref": "#/components/schemas/User"
+          },
           {
             "type": "object",
             "properties": {
@@ -789,8 +1683,15 @@
                 "type": "string",
                 "description": "The current login handler returns the stored bcrypt hash in this field. This is sensitive and should be removed from the response."
               },
-              "phonesInBasket": { "type": "array", "items": { "type": "string" } },
-              "__v": { "type": "integer" }
+              "phonesInBasket": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "__v": {
+                "type": "integer"
+              }
             }
           }
         ]
@@ -811,52 +1712,144 @@
           "userId"
         ],
         "properties": {
-          "_id": { "type": "string", "example": "507f1f77bcf86cd799439011" },
+          "_id": {
+            "type": "string",
+            "example": "507f1f77bcf86cd799439011"
+          },
           "name": {
             "type": "string",
             "minLength": 3,
             "maxLength": 48,
             "example": "Phone model"
           },
-          "description": { "type": "string", "minLength": 10, "maxLength": 4000 },
-          "price": { "type": "integer", "minimum": 0, "example": 499 },
-          "photo": { "type": "string", "format": "uri" },
-          "storage": { "type": "integer", "enum": [8, 16, 32, 64, 128, 256] },
-          "battery": { "type": "string", "enum": ["100%", "85%-99%", "Below 85%"] },
+          "description": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 4000
+          },
+          "price": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 499
+          },
+          "photo": {
+            "type": "string",
+            "format": "uri"
+          },
+          "storage": {
+            "type": "integer",
+            "enum": [
+              8,
+              16,
+              32,
+              64,
+              128,
+              256
+            ]
+          },
+          "battery": {
+            "type": "string",
+            "enum": [
+              "100%",
+              "85%-99%",
+              "Below 85%"
+            ]
+          },
           "inUse": {
             "type": "string",
-            "enum": ["Under 6 months", "6-12 months", "1-2 years", "2+ years"]
+            "enum": [
+              "Under 6 months",
+              "6-12 months",
+              "1-2 years",
+              "2+ years"
+            ]
           },
-          "conditions": { "type": "string", "enum": ["Perfect", "Good", "Damaged"] },
-          "author": { "type": "string", "example": "Alex" },
-          "userId": { "type": "string", "example": "507f1f77bcf86cd799439011" },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "updatedAt": { "type": "string", "format": "date-time" },
-          "__v": { "type": "integer" }
+          "conditions": {
+            "type": "string",
+            "enum": [
+              "Perfect",
+              "Good",
+              "Damaged"
+            ]
+          },
+          "author": {
+            "type": "string",
+            "example": "Alex"
+          },
+          "userId": {
+            "type": "string",
+            "example": "507f1f77bcf86cd799439011"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "__v": {
+            "type": "integer"
+          }
         }
       },
       "PhonePage": {
         "type": "object",
-        "required": ["page", "perPage", "totalPhones", "totalPages", "phones"],
+        "required": [
+          "page",
+          "perPage",
+          "totalPhones",
+          "totalPages",
+          "phones"
+        ],
         "properties": {
-          "page": { "type": "integer" },
-          "perPage": { "type": "integer" },
-          "totalPhones": { "type": "integer" },
-          "totalPages": { "type": "integer" },
-          "phones": { "type": "array", "items": { "$ref": "#/components/schemas/Phone" } }
+          "page": {
+            "type": "integer"
+          },
+          "perPage": {
+            "type": "integer"
+          },
+          "totalPhones": {
+            "type": "integer"
+          },
+          "totalPages": {
+            "type": "integer"
+          },
+          "phones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Phone"
+            }
+          }
         }
       },
       "UserPage": {
         "type": "object",
-        "required": ["page", "perPage", "totalUsers", "totalPages", "users"],
+        "required": [
+          "page",
+          "perPage",
+          "totalUsers",
+          "totalPages",
+          "users"
+        ],
         "properties": {
-          "page": { "type": "integer" },
-          "perPage": { "type": "integer" },
-          "totalUsers": { "type": "integer" },
-          "totalPages": { "type": "integer" },
+          "page": {
+            "type": "integer"
+          },
+          "perPage": {
+            "type": "integer"
+          },
+          "totalUsers": {
+            "type": "integer"
+          },
+          "totalPages": {
+            "type": "integer"
+          },
           "users": {
             "type": "array",
-            "items": { "$ref": "#/components/schemas/PublicUser" }
+            "items": {
+              "$ref": "#/components/schemas/PublicUser"
+            }
           }
         }
       },
@@ -874,50 +1867,142 @@
           "conditions"
         ],
         "properties": {
-          "name": { "type": "string", "minLength": 3, "maxLength": 48 },
-          "description": { "type": "string", "minLength": 10, "maxLength": 4000 },
-          "price": { "type": "integer", "minimum": 0 },
+          "name": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 48
+          },
+          "description": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 4000
+          },
+          "price": {
+            "type": "integer",
+            "minimum": 0
+          },
           "photo": {
             "type": "string",
             "format": "binary",
             "description": "Image upload, maximum 2 MB."
           },
-          "author": { "type": "string", "minLength": 2, "maxLength": 50 },
-          "storage": { "type": "integer", "enum": [8, 16, 32, 64, 128, 256] },
-          "battery": { "type": "string", "enum": ["100%", "85%-99%", "Below 85%"] },
+          "author": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 50
+          },
+          "storage": {
+            "type": "integer",
+            "enum": [
+              8,
+              16,
+              32,
+              64,
+              128,
+              256
+            ]
+          },
+          "battery": {
+            "type": "string",
+            "enum": [
+              "100%",
+              "85%-99%",
+              "Below 85%"
+            ]
+          },
           "inUse": {
             "type": "string",
-            "enum": ["Under 6 months", "6-12 months", "1-2 years", "2+ years"]
+            "enum": [
+              "Under 6 months",
+              "6-12 months",
+              "1-2 years",
+              "2+ years"
+            ]
           },
-          "conditions": { "type": "string", "enum": ["Perfect", "Good", "Damaged"] }
+          "conditions": {
+            "type": "string",
+            "enum": [
+              "Perfect",
+              "Good",
+              "Damaged"
+            ]
+          }
         }
       },
       "UpdatePhoneRequest": {
         "type": "object",
         "properties": {
-          "name": { "type": "string", "minLength": 3, "maxLength": 48 },
-          "description": { "type": "string", "minLength": 10, "maxLength": 4000 },
-          "price": { "type": "integer", "minimum": 0 },
+          "name": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 48
+          },
+          "description": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 4000
+          },
+          "price": {
+            "type": "integer",
+            "minimum": 0
+          },
           "photo": {
             "type": "string",
             "format": "binary",
             "description": "Replacement image upload, maximum 2 MB."
           },
-          "author": { "type": "string", "minLength": 2, "maxLength": 50 },
-          "storage": { "type": "integer", "enum": [8, 16, 32, 64, 128, 256] },
-          "battery": { "type": "string", "enum": ["100%", "85%-99%", "Below 85%"] },
+          "author": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 50
+          },
+          "storage": {
+            "type": "integer",
+            "enum": [
+              8,
+              16,
+              32,
+              64,
+              128,
+              256
+            ]
+          },
+          "battery": {
+            "type": "string",
+            "enum": [
+              "100%",
+              "85%-99%",
+              "Below 85%"
+            ]
+          },
           "inUse": {
             "type": "string",
-            "enum": ["Under 6 months", "6-12 months", "1-2 years", "2+ years"]
+            "enum": [
+              "Under 6 months",
+              "6-12 months",
+              "1-2 years",
+              "2+ years"
+            ]
           },
-          "conditions": { "type": "string", "enum": ["Perfect", "Good", "Damaged"] }
+          "conditions": {
+            "type": "string",
+            "enum": [
+              "Perfect",
+              "Good",
+              "Damaged"
+            ]
+          }
         }
       },
       "UpdateProfileRequest": {
         "type": "object",
         "minProperties": 1,
         "properties": {
-          "username": { "type": "string", "minLength": 2, "maxLength": 32 },
+          "username": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 32
+          },
           "avatar": {
             "type": "string",
             "format": "binary",
@@ -927,7 +2012,9 @@
       },
       "AvatarUploadRequest": {
         "type": "object",
-        "required": ["avatar"],
+        "required": [
+          "avatar"
+        ],
         "properties": {
           "avatar": {
             "type": "string",
@@ -938,8 +2025,359 @@
       },
       "AvatarResponse": {
         "type": "object",
-        "required": ["url"],
-        "properties": { "url": { "type": "string", "format": "uri" } }
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "ConversationInputError": {
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "statusCode",
+              "error",
+              "message",
+              "validation"
+            ],
+            "properties": {
+              "statusCode": {
+                "type": "integer",
+                "example": 400
+              },
+              "error": {
+                "type": "string",
+                "example": "Bad Request"
+              },
+              "message": {
+                "type": "string",
+                "example": "Validation failed"
+              },
+              "validation": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/Error"
+          }
+        ]
+      },
+      "Conversation": {
+        "type": "object",
+        "required": [
+          "_id",
+          "buyerId",
+          "sellerId",
+          "phoneId",
+          "lastMessage",
+          "lastMessageAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "_id": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$",
+            "example": "665ab1234567890123456781"
+          },
+          "buyerId": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$",
+            "example": "665ab1234567890123456782"
+          },
+          "sellerId": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$",
+            "example": "665ab1234567890123456783"
+          },
+          "phoneId": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$",
+            "example": "665ab1234567890123456789"
+          },
+          "lastMessage": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$",
+            "example": null,
+            "nullable": true
+          },
+          "lastMessageAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": null,
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-12T12:30:00Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-12T12:30:00Z"
+          }
+        }
+      },
+      "ConversationMessage": {
+        "type": "object",
+        "required": [
+          "_id",
+          "senderId",
+          "text",
+          "createdAt",
+          "readAt",
+          "conversationId",
+          "updatedAt"
+        ],
+        "properties": {
+          "_id": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$",
+            "example": "665ab1234567890123456790"
+          },
+          "senderId": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$",
+            "example": "665ab1234567890123456782"
+          },
+          "text": {
+            "type": "string",
+            "pattern": "\\S",
+            "example": "Is the phone still available?"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-12T12:30:00Z"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": null,
+            "nullable": true
+          },
+          "conversationId": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$",
+            "example": "665ab1234567890123456781"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-12T12:30:00Z"
+          }
+        }
+      },
+      "ConversationSummary": {
+        "type": "object",
+        "required": [
+          "_id",
+          "participant",
+          "phone",
+          "lastMessage",
+          "lastMessageAt",
+          "unreadCount"
+        ],
+        "properties": {
+          "_id": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$",
+            "example": "665ab1234567890123456781"
+          },
+          "participant": {
+            "type": "object",
+            "required": [
+              "_id",
+              "username",
+              "avatar"
+            ],
+            "properties": {
+              "_id": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{24}$",
+                "example": "665ab1234567890123456782"
+              },
+              "username": {
+                "type": "string",
+                "nullable": true,
+                "example": "Alex"
+              },
+              "avatar": {
+                "type": "string",
+                "example": "https://example.org/avatar.jpg"
+              }
+            },
+            "nullable": true,
+            "description": "The other user, or null if deleted. Email-like names are hidden."
+          },
+          "phone": {
+            "type": "object",
+            "required": [
+              "_id",
+              "name",
+              "price",
+              "photo"
+            ],
+            "properties": {
+              "_id": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{24}$",
+                "example": "665ab1234567890123456789"
+              },
+              "name": {
+                "type": "string",
+                "example": "Fonik One"
+              },
+              "price": {
+                "type": "number",
+                "example": 12500
+              },
+              "photo": {
+                "type": "string",
+                "example": "https://example.org/phone.jpg"
+              }
+            },
+            "nullable": true,
+            "description": "Null if the listing was deleted."
+          },
+          "lastMessage": {
+            "type": "object",
+            "required": [
+              "_id",
+              "senderId",
+              "text",
+              "createdAt",
+              "readAt"
+            ],
+            "properties": {
+              "_id": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{24}$",
+                "example": "665ab1234567890123456790"
+              },
+              "senderId": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{24}$",
+                "example": "665ab1234567890123456782"
+              },
+              "text": {
+                "type": "string",
+                "pattern": "\\S",
+                "example": "Is the phone still available?"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "example": "2026-12-12T12:30:00Z"
+              },
+              "readAt": {
+                "type": "string",
+                "format": "date-time",
+                "example": null,
+                "nullable": true
+              }
+            },
+            "nullable": true
+          },
+          "lastMessageAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-12T12:30:00Z",
+            "nullable": true
+          },
+          "unreadCount": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1,
+            "description": "Unread incoming messages only."
+          }
+        }
+      },
+      "ConversationPage": {
+        "type": "object",
+        "required": [
+          "page",
+          "perPage",
+          "totalConversations",
+          "totalPages",
+          "conversations"
+        ],
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 1
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "example": 10
+          },
+          "totalConversations": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          },
+          "conversations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationSummary"
+            }
+          }
+        }
+      },
+      "ConversationMessagePage": {
+        "type": "object",
+        "required": [
+          "page",
+          "perPage",
+          "totalMessages",
+          "totalPages",
+          "messages"
+        ],
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 1
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "example": 30
+          },
+          "totalMessages": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationMessage"
+            }
+          }
+        }
       }
     }
   }
