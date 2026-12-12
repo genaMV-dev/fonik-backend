@@ -23,7 +23,7 @@ const server = createServer(app);
 const origin = 'http://localhost:3000';
 const io = initSocket(server, { origin: [origin], credentials: true });
 app.set('io', io);
-app.use(cookieParser(), authRoutes, errorHandler);
+app.use(express.json(), cookieParser(), authRoutes, errorHandler);
 let database, user;
 
 before(async () => {
@@ -114,6 +114,40 @@ async function endReason(client, timeout = 5000) {
   return event.reason;
 }
 
+test('a new login revokes the previous socket and enables a fresh connection', async (t) => {
+  const password = randomUUID();
+  const account = await User.create({
+    email: randomUUID() + '@example.org',
+    password: await bcrypt.hash(password, 4),
+  });
+  const previous = await createSession(account._id);
+  const client = await connectClient(previous);
+  t.after(() => client.disconnect());
+  const [reason, response] = await Promise.all([
+    endReason(client),
+    fetch(`http://127.0.0.1:${server.address().port}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: account.email, password }),
+    }),
+  ]);
+  assert.equal(response.status, 200);
+  assert.equal(reason, 'revoked');
+  await assert.rejects(handshake(previous), unauthorized);
+  await response.body.cancel();
+  await reconnect(client, response);
+  assert.ok(io.sockets.adapter.rooms.get(getUserRoom(account.id)).has(client.id));
+});
+
+async function reconnect(client, response) {
+  const cookie = response.headers.getSetCookie().map((v) => v.split(';')[0]).join('; ');
+  client.io.opts.extraHeaders.Cookie = cookie;
+  const ready = once(client, 'connect', { signal: AbortSignal.timeout(5000) });
+  client.connect();
+  await ready;
+  return cookie;
+}
+
 test('external session revocation disconnects an active socket', async (t) => {
   const session = await createSession(user._id);
   const client = await connectClient(session);
@@ -153,11 +187,7 @@ test('refresh and logout disconnect only the affected session', async (t) => {
   assert.equal((await post('refresh', old)).status, 401);
   await assert.rejects(handshake(session), unauthorized);
 
-  const cookie = response.headers.getSetCookie().map((v) => v.split(';')[0]).join('; ');
-  first.io.opts.extraHeaders.Cookie = cookie;
-  const ready = once(first, 'connect', { signal: AbortSignal.timeout(5000) });
-  first.connect();
-  await ready;
+  const cookie = await reconnect(first, response);
   assert.ok(io.sockets.adapter.rooms.get(getUserRoom(user.id)).has(first.id));
   const logout = endReason(first);
   assert.equal((await post('logout', cookie)).status, 204);
