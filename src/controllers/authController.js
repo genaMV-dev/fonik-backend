@@ -3,6 +3,8 @@ import createHttpError from 'http-errors';
 import bcrypt from 'bcrypt';
 import { createSession, setSessionCookies } from '../services/auth.js';
 import { Session } from '../models/session.js';
+import { disconnectSession } from '../socket/socketAuth.js';
+import { isObjectIdOrHexString } from 'mongoose';
 
 export const registerUser = async (req, res) => {
   const exitUser = await User.findOne({
@@ -42,9 +44,8 @@ export const loginUser = async (req, res) => {
     throw createHttpError(401, 'Invalid credentials');
   }
 
-  await Session.deleteOne({
-    userId: user._id,
-  });
+  const previous = await Session.findOneAndDelete({ userId: user._id }).select('_id');
+  if (previous) disconnectSession(req.app.get('io'), previous.id, 'revoked');
 
   const newSession = await createSession(user._id);
   setSessionCookies(res, newSession);
@@ -60,8 +61,9 @@ export const loginUser = async (req, res) => {
 };
 
 export const logoutUser = async (req, res) => {
-  if (req.cookies.sessionId) {
-    await Session.deleteOne({ _id: req.cookies.sessionId });
+  if (isObjectIdOrHexString(req.cookies.sessionId)) {
+    const session = await Session.findByIdAndDelete(req.cookies.sessionId).select('_id');
+    if (session) disconnectSession(req.app.get('io'), session.id, 'logout');
   }
 
   res.clearCookie('accessToken');
@@ -74,11 +76,11 @@ export const logoutUser = async (req, res) => {
 export const refreshUserSession = async (req, res) => {
   const { sessionId, refreshToken } = req.cookies;
 
-  if (!sessionId || !refreshToken) {
+  if (!isObjectIdOrHexString(sessionId) || typeof refreshToken !== 'string' || !refreshToken) {
     throw createHttpError(401, 'Missing tokens');
   }
 
-  const session = await Session.findOne({
+  const session = await Session.findOneAndDelete({
     _id: sessionId,
     refreshToken,
   });
@@ -90,7 +92,7 @@ export const refreshUserSession = async (req, res) => {
   const isRefreshTokenExpired = session.refreshTokenValidUntil < new Date();
 
   if (isRefreshTokenExpired) {
-    await session.deleteOne();
+    disconnectSession(req.app.get('io'), session.id, 'expired');
 
     res.clearCookie('accessToken');
     res.clearCookie('refreshToken');
@@ -99,8 +101,7 @@ export const refreshUserSession = async (req, res) => {
     throw createHttpError(401, 'Session expired');
   }
 
-  await session.deleteOne();
-
+  disconnectSession(req.app.get('io'), session.id, 'refreshed');
   const newSession = await createSession(session.userId);
   setSessionCookies(res, newSession);
 

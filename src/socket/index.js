@@ -1,9 +1,10 @@
 import { Server } from 'socket.io';
 import cookieParser from 'cookie-parser';
-import { socketAuth } from './socketAuth.js';
+import { monitorSession, socketAuth } from './socketAuth.js';
 import { createTypingHandler } from './typingEvents.js';
+import { getUserRoom, registerPresence } from './onlineUsers.js';
 
-export const getUserRoom = (userId) => `user:${userId}`;
+export { getUserRoom };
 
 export const initSocket = (httpServer, corsOptions) => {
   const io = new Server(httpServer, {
@@ -20,7 +21,9 @@ export const initSocket = (httpServer, corsOptions) => {
 
   const registerTyping = createTypingHandler(io, getUserRoom);
   io.on('connection', (socket) => {
+    monitorSession(socket);
     socket.join(getUserRoom(socket.data.userId));
+    registerPresence(io, socket);
     registerTyping(socket);
   });
 

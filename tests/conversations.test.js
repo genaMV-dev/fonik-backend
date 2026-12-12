@@ -217,7 +217,7 @@ test('equal timestamps use message IDs for pagination and read boundaries', asyn
   assert.equal((await summary(buyer, chat)).unreadCount, 1);
 });
 
-async function listenForMessages(t, owner, event = 'message:new') {
+async function connectDevice(t, owner, setup) {
   const client = connect(`http://127.0.0.1:${server.address().port}`, {
     extraHeaders: { Cookie: headers.get(owner) },
     transports: ['websocket'],
@@ -225,8 +225,7 @@ async function listenForMessages(t, owner, event = 'message:new') {
     autoConnect: false,
   });
   t.after(() => client.disconnect());
-  const messages = [];
-  client.on(event, (message) => messages.push(message));
+  setup(client);
   // Acknowledge after all earlier events have arrived, without a timed sleep.
   client.on('sync', (ack) => ack());
   await new Promise((resolve, reject) => {
@@ -234,8 +233,61 @@ async function listenForMessages(t, owner, event = 'message:new') {
     client.once('connect_error', reject);
     client.connect();
   });
+  return client;
+}
+
+async function listenForMessages(t, owner, event = 'message:new') {
+  const messages = [];
+  await connectDevice(t, owner, (client) => {
+    client.on(event, (message) => messages.push(message));
+  });
   return messages;
 }
+
+test('presence is private and changes on first connection and last disconnect', async (t) => {
+  const visitor = await account('New buyer');
+  const events = [];
+  const leaks = [];
+  const observe = (list) => (client) => {
+    for (const event of ['user:online', 'user:offline']) {
+      client.on(event, ({ userId }) => list.push([event, userId]));
+    }
+  };
+  await connectDevice(t, outsider, observe(leaks));
+  const shop = await connectDevice(t, seller, (client) => {
+    for (const event of ['user:online', 'user:offline']) {
+      client.on(event, ({ userId }) => {
+        if (userId === visitor.id) events.push(event);
+      });
+    }
+  });
+  const initial = [];
+  const first = await connectDevice(t, visitor, observe(initial));
+  for (let i = 0; i < 2; i++) {
+    const phone = await listing();
+    await request(visitor, 'POST', '', 201, { phoneId: phone.id });
+  }
+  await io.timeout(3000).emitWithAck('sync');
+  assert.deepEqual(initial, [['user:online', seller.id]]);
+  let snapshot;
+  const second = await connectDevice(t, visitor, (client) => {
+    snapshot = once(client, 'user:online', { signal: AbortSignal.timeout(3000) });
+  });
+  assert.deepEqual(await snapshot, [{ userId: seller.id }]);
+  const close = async (client) => {
+    const done = once(io.sockets.sockets.get(client.id), 'disconnect');
+    client.disconnect();
+    await done;
+  };
+  await close(first);
+  await io.timeout(3000).emitWithAck('sync');
+  assert.deepEqual(events, ['user:online']);
+  const offline = once(shop, 'user:offline', { signal: AbortSignal.timeout(3000) });
+  await close(second);
+  await offline;
+  assert.deepEqual(events, ['user:online', 'user:offline']);
+  assert.deepEqual(leaks, []);
+});
 
 test('message:new reaches only the participants on all devices', async (t) => {
   const chat = await openChat();

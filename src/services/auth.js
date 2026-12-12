@@ -39,7 +39,8 @@ export const setSessionCookies = (res, session) => {
     maxAge: ONE_DAY,
   });
 };
-export const getSessionUser = async (cookies, fields = '-password') => {
+
+export const getValidSession = async (cookies) => {
   const { sessionId, accessToken } = cookies;
 
   if (!sessionId || !accessToken) {
@@ -65,6 +66,11 @@ export const getSessionUser = async (cookies, fields = '-password') => {
     throw createHttpError(401, 'Access token expired');
   }
 
+  return session;
+};
+
+export const getSessionUser = async (cookies, fields = '-password') => {
+  const session = await getValidSession(cookies);
   const user = await User.findById(session.userId).select(fields);
 
   if (!user) {

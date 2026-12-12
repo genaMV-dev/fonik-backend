@@ -2,6 +2,7 @@ import createHttpError from 'http-errors';
 import { Conversation } from '../models/conversation.js';
 import { conversationSummaryStages } from '../services/conversations.js';
 import { notifyConversationUpdated } from '../socket/conversationEvents.js';
+import { watchNewConversation } from '../socket/onlineUsers.js';
 import { Phone } from '../models/phone.js';
 import { User } from '../models/user.js';
 
@@ -56,6 +57,7 @@ export const createConversation = async (req, res) => {
 
   try {
     const conversation = await Conversation.create({ ...filter, sellerId });
+    watchNewConversation(req.app.get('io'), conversation);
     await notifyConversationUpdated(req, conversation);
     return res.status(201).json(conversation.toObject({ versionKey: false }));
   } catch (error) {

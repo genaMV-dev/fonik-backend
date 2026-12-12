@@ -3,7 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import bcrypt from 'bcrypt';
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import authRoutes from '../src/routes/authRoutes.js';
+import { errorHandler } from '../src/middleware/errorHandler.js';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { io as connect } from 'socket.io-client';
@@ -13,9 +18,12 @@ import { User } from '../src/models/user.js';
 import { createSession } from '../src/services/auth.js';
 import { getUserRoom, initSocket } from '../src/socket/index.js';
 
-const server = createServer();
+const app = express();
+const server = createServer(app);
 const origin = 'http://localhost:3000';
 const io = initSocket(server, { origin: [origin], credentials: true });
+app.set('io', io);
+app.use(cookieParser(), authRoutes, errorHandler);
 let database, user;
 
 before(async () => {
@@ -96,6 +104,66 @@ test('personal rooms isolate users and track each connected device', async (t) =
 });
 
 const unauthorized = { message: 'Unauthorized', data: { code: 'UNAUTHORIZED' } };
+
+async function endReason(client, timeout = 5000) {
+  const options = { signal: AbortSignal.timeout(timeout) };
+  const [[event]] = await Promise.all([
+    once(client, 'session:ended', options),
+    once(client, 'disconnect', options),
+  ]);
+  return event.reason;
+}
+
+test('external session revocation disconnects an active socket', async (t) => {
+  const session = await createSession(user._id);
+  const client = await connectClient(session);
+  t.after(() => client.disconnect());
+  // Allow the immediate handshake recheck to finish before testing periodic checks.
+  await delay(250);
+  const ended = endReason(client, 35000);
+  await Session.deleteOne({ _id: session._id });
+  assert.equal(await ended, 'revoked');
+});
+
+test('access expiry closes an established connection', async () => {
+  const session = await createSession(user._id);
+  session.accessTokenValidUntil = new Date(Date.now() + 1200);
+  await session.save();
+  const client = await connectClient(session);
+  assert.equal(await endReason(client), 'expired');
+  await assert.rejects(handshake(session), unauthorized);
+});
+
+test('refresh and logout disconnect only the affected session', async (t) => {
+  const session = await createSession(user._id);
+  const first = await connectClient(session);
+  const second = await connectClient(session, 'polling');
+  const separate = await connectClient(await createSession(user._id));
+  t.after(() => [first, second, separate].forEach((client) => client.disconnect()));
+  const post = (path, cookie) =>
+    fetch(`http://127.0.0.1:${server.address().port}/auth/${path}`, {
+      method: 'POST',
+      headers: { Cookie: cookie },
+    });
+  const old = `sessionId=${session.id}; refreshToken=${session.refreshToken}`;
+  const ended = Promise.all([endReason(first), endReason(second)]);
+  const response = await post('refresh', old);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await ended, ['refreshed', 'refreshed']);
+  assert.equal((await post('refresh', old)).status, 401);
+  await assert.rejects(handshake(session), unauthorized);
+
+  const cookie = response.headers.getSetCookie().map((v) => v.split(';')[0]).join('; ');
+  first.io.opts.extraHeaders.Cookie = cookie;
+  const ready = once(first, 'connect', { signal: AbortSignal.timeout(5000) });
+  first.connect();
+  await ready;
+  assert.ok(io.sockets.adapter.rooms.get(getUserRoom(user.id)).has(first.id));
+  const logout = endReason(first);
+  assert.equal((await post('logout', cookie)).status, 204);
+  assert.equal(await logout, 'logout');
+  assert.ok(separate.connected);
+});
 
 test('typing is private, transient and shared across devices', async (t) => {
   const account = () => User.create({
