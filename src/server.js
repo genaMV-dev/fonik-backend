@@ -25,7 +25,7 @@ const corsOptions = {
   credentials: true,
 };
 
-initSocket(httpServer, corsOptions);
+app.set('io', initSocket(httpServer, corsOptions));
 app.use(cors(corsOptions));
 app.use(express.json());
 app.use(logger);

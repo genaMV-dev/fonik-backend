@@ -1,6 +1,8 @@
 import createHttpError, { isHttpError } from 'http-errors';
 import { Conversation } from '../models/conversation.js';
 import { Message } from '../models/message.js';
+import { getUserRoom } from '../socket/index.js';
+import { notifyConversationUpdated } from '../socket/conversationEvents.js';
 
 export const markMessagesAsRead = async (req, res) => {
   const { _id: conversationId, buyerId, sellerId } = req.conversation;
@@ -29,6 +31,7 @@ export const markMessagesAsRead = async (req, res) => {
     { runValidators: true }
   );
 
+  if (modifiedCount) await notifyConversationUpdated(req, req.conversation);
   return res.status(200).json({ modifiedCount });
 };
 
@@ -81,7 +84,13 @@ export const sendMessage = async (req, res) => {
       return created;
     });
 
-    return res.status(201).json(message.toObject({ versionKey: false }));
+    const payload = message.toObject({ versionKey: false });
+    const { buyerId, sellerId } = req.conversation;
+    const io = req.app.get('io');
+    io?.to([getUserRoom(buyerId), getUserRoom(sellerId)]).emit('message:new', payload);
+    await notifyConversationUpdated(req, req.conversation);
+
+    return res.status(201).json(payload);
   } catch (error) {
     if (isHttpError(error)) throw error;
     throw createHttpError(500, 'Failed to send message', { cause: error });

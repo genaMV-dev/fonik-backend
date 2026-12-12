@@ -8,6 +8,8 @@ import cookieParser from 'cookie-parser';
 import express from 'express';
 import mongoose from 'mongoose';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import { io as connect } from 'socket.io-client';
+import { initSocket } from '../src/socket/index.js';
 import swaggerUi from 'swagger-ui-express';
 import spec from '../src/swagger.json' with { type: 'json' };
 import { BATTERY, CONDITIONS, INUSE, STORAGE } from '../src/constants/phoneConst.js';
@@ -19,7 +21,7 @@ import { User } from '../src/models/user.js';
 import router from '../src/routes/conversationsRoutes.js';
 import { createSession } from '../src/services/auth.js';
 
-let replica, server, seller, buyer, outsider;
+let replica, server, io, seller, buyer, outsider;
 const headers = new Map();
 
 before(async () => {
@@ -33,11 +35,13 @@ before(async () => {
   app.use('/docs', swaggerUi.serve, swaggerUi.setup(spec));
   app.use(express.json(), cookieParser(), router, errors(), errorHandler);
   server = app.listen(0, '127.0.0.1');
+  io = initSocket(server, { origin: ['http://localhost:3000'], credentials: true });
+  app.set('io', io);
   await once(server, 'listening');
 });
 
 after(async () => {
-  server?.close();
+  await io?.close();
   try {
     await mongoose.disconnect();
   } finally {
@@ -213,13 +217,84 @@ test('equal timestamps use message IDs for pagination and read boundaries', asyn
   assert.equal((await summary(buyer, chat)).unreadCount, 1);
 });
 
-test('a failed conversation update rolls back the inserted message', async () => {
+async function listenForMessages(t, owner, event = 'message:new') {
+  const client = connect(`http://127.0.0.1:${server.address().port}`, {
+    extraHeaders: { Cookie: headers.get(owner) },
+    transports: ['websocket'],
+    reconnection: false,
+    autoConnect: false,
+  });
+  t.after(() => client.disconnect());
+  const messages = [];
+  client.on(event, (message) => messages.push(message));
+  // Acknowledge after all earlier events have arrived, without a timed sleep.
+  client.on('sync', (ack) => ack());
+  await new Promise((resolve, reject) => {
+    client.once('connect', resolve);
+    client.once('connect_error', reject);
+    client.connect();
+  });
+  return messages;
+}
+
+test('message:new reaches only the participants on all devices', async (t) => {
   const chat = await openChat();
+  const first = await listenForMessages(t, buyer);
+  const second = await listenForMessages(t, buyer);
+  const recipient = await listenForMessages(t, seller);
+  const unrelated = await listenForMessages(t, outsider);
+  const message = await send(buyer, chat, 'Hello');
+  const reply = await send(seller, chat, 'Hi');
+  await io.timeout(3000).emitWithAck('sync');
+  for (const inbox of [first, second, recipient]) {
+    assert.deepEqual(inbox, [message, reply]);
+  }
+  assert.deepEqual(unrelated, []);
+});
+
+test('conversation:updated matches each user’s REST summary', async (t) => {
+  const listen = (owner) => listenForMessages(t, owner, 'conversation:updated');
+  const sent = await listen(buyer);
+  const received = await listen(seller);
+  const second = await listen(seller);
+  const unrelated = await listen(outsider);
+  const chat = await openChat();
+  const check = async (count, unread) => {
+    await io.timeout(3000).emitWithAck('sync');
+    assert.equal(sent.length, count);
+    assert.equal(received.length, count);
+    assert.deepEqual(received, second);
+    assert.deepEqual(unrelated, []);
+    assert.deepEqual(sent.at(-1), await summary(buyer, chat));
+    assert.deepEqual(received.at(-1), await summary(seller, chat));
+    assert.equal(received.at(-1).unreadCount, unread);
+    assert.equal(sent.at(-1).unreadCount, 0);
+  };
+  await check(1, 0);
+  const first = await send(buyer, chat, 'First');
+  const last = await send(buyer, chat, 'Last');
+  await check(3, 2);
+  const read = (message) =>
+    request(seller, 'PATCH', '/' + chat + '/read', 200, { lastReadMessageId: message._id });
+  await read(first);
+  await check(4, 1);
+  await read(last);
+  await read(last);
+  await check(5, 0);
+});
+
+test('a failed update rolls back the message without emitting it', async (t) => {
+  const chat = await openChat();
+  const inbox = await listenForMessages(t, seller);
+  const updates = await listenForMessages(t, seller, 'conversation:updated');
   // Force a database rejection on the second write inside the transaction.
   const collMod = Conversation.collection.name;
   await mongoose.connection.db.command({ collMod, validator: { lastMessage: null } });
   try {
     await request(buyer, 'POST', '/' + chat + '/messages', 500, { text: 'Rollback' });
+    await io.timeout(3000).emitWithAck('sync');
+    assert.deepEqual(inbox, []);
+    assert.deepEqual(updates, []);
     assert.equal(await Message.countDocuments({ conversationId: chat }), 0);
     assert.equal((await Conversation.findById(chat)).lastMessage, null);
   } finally {
