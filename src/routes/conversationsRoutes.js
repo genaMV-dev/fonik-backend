@@ -5,12 +5,23 @@ import { checkConversationAccess } from '../middleware/checkConversationAccess.j
 import {
   conversationIdSchema,
   createConversationSchema,
+  getConversationsSchema,
 } from '../validations/conversationsValidation.js';
-import { sendMessageSchema } from '../validations/messagesValidation.js';
-import { createConversation } from '../controllers/conversationsController.js';
-import { sendMessage } from '../controllers/messagesController.js';
+import { getMessagesSchema, sendMessageSchema } from '../validations/messagesValidation.js';
+import {
+  createConversation,
+  getConversations,
+} from '../controllers/conversationsController.js';
+import { getMessages, sendMessage } from '../controllers/messagesController.js';
 
 const router = Router();
+
+router.get(
+  '/conversations',
+  authenticate,
+  celebrate(getConversationsSchema),
+  getConversations
+);
 
 router.post(
   '/conversations',
@@ -26,6 +37,15 @@ router.post(
   checkConversationAccess,
   celebrate(sendMessageSchema),
   sendMessage
+);
+
+router.get(
+  '/conversations/:conversationId/messages',
+  authenticate,
+  celebrate(conversationIdSchema),
+  checkConversationAccess,
+  celebrate(getMessagesSchema),
+  getMessages
 );
 
 export default router;
