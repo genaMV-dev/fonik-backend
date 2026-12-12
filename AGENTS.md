@@ -2,7 +2,6 @@
 
 ## Working agreements
 
-- Communicate with the user in Ukrainian. Write code and code comments in English.
 - Follow the existing project architecture and conventions.
 - Before implementing complex functionality, propose a plan and wait for the
   user's confirmation.
