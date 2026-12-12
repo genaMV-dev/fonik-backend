@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { createServer } from 'node:http';
 import dns from 'node:dns';
 dns.setDefaultResultOrder('ipv4first');
 import express from 'express';
@@ -15,15 +16,17 @@ import authRoutes from './routes/authRoutes.js';
 import phonesRoutes from './routes/phonesRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import conversationsRoutes from './routes/conversationsRoutes.js';
+import { initSocket } from './socket/index.js';
 
 const app = express();
+const httpServer = createServer(app);
+const corsOptions = {
+  origin: ['http://localhost:3000', 'https://fonik-inky.vercel.app'],
+  credentials: true,
+};
 
-app.use(
-  cors({
-    origin: ['http://localhost:3000', 'https://fonik-inky.vercel.app'],
-    credentials: true,
-  })
-);
+initSocket(httpServer, corsOptions);
+app.use(cors(corsOptions));
 app.use(express.json());
 app.use(logger);
 app.use(cookieParser());
@@ -41,6 +44,6 @@ app.use(errors());
 app.use(errorHandler);
 await connectMongoDB();
 
-app.listen(process.env.PORT || 3000, () => {
+httpServer.listen(process.env.PORT || 3000, () => {
   console.log(`Server is running on: ${process.env.PORT || 3000}`);
 });
