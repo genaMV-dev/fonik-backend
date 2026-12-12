@@ -2,6 +2,36 @@ import createHttpError, { isHttpError } from 'http-errors';
 import { Conversation } from '../models/conversation.js';
 import { Message } from '../models/message.js';
 
+export const markMessagesAsRead = async (req, res) => {
+  const { _id: conversationId, buyerId, sellerId } = req.conversation;
+  const senderId = req.user._id.equals(buyerId) ? sellerId : buyerId;
+  const lastSeen = await Message.findOne({
+    _id: req.body.lastReadMessageId,
+    conversationId,
+  }).select('_id createdAt');
+
+  if (!lastSeen) {
+    throw createHttpError(404, 'Message not found');
+  }
+
+  // Use the same timestamp and ID ordering as the message history.
+  const { modifiedCount } = await Message.updateMany(
+    {
+      conversationId,
+      senderId,
+      readAt: null,
+      $or: [
+        { createdAt: { $lt: lastSeen.createdAt } },
+        { createdAt: lastSeen.createdAt, _id: { $lte: lastSeen._id } },
+      ],
+    },
+    { $set: { readAt: new Date() } },
+    { runValidators: true }
+  );
+
+  return res.status(200).json({ modifiedCount });
+};
+
 export const getMessages = async (req, res) => {
   const { page, perPage } = req.query;
   const filter = { conversationId: req.conversation._id };

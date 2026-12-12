@@ -7,12 +7,20 @@ import {
   createConversationSchema,
   getConversationsSchema,
 } from '../validations/conversationsValidation.js';
-import { getMessagesSchema, sendMessageSchema } from '../validations/messagesValidation.js';
+import {
+  getMessagesSchema,
+  markMessagesAsReadSchema,
+  sendMessageSchema,
+} from '../validations/messagesValidation.js';
 import {
   createConversation,
   getConversations,
 } from '../controllers/conversationsController.js';
-import { getMessages, sendMessage } from '../controllers/messagesController.js';
+import {
+  getMessages,
+  markMessagesAsRead,
+  sendMessage,
+} from '../controllers/messagesController.js';
 
 const router = Router();
 
@@ -46,6 +54,15 @@ router.get(
   checkConversationAccess,
   celebrate(getMessagesSchema),
   getMessages
+);
+
+router.patch(
+  '/conversations/:conversationId/read',
+  authenticate,
+  celebrate(conversationIdSchema),
+  checkConversationAccess,
+  celebrate(markMessagesAsReadSchema),
+  markMessagesAsRead
 );
 
 export default router;
