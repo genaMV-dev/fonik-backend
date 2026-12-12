@@ -14,6 +14,7 @@ import { errors } from 'celebrate';
 import authRoutes from './routes/authRoutes.js';
 import phonesRoutes from './routes/phonesRoutes.js';
 import userRoutes from './routes/userRoutes.js';
+import conversationsRoutes from './routes/conversationsRoutes.js';
 
 const app = express();
 
@@ -32,6 +33,7 @@ app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 app.use(authRoutes);
 app.use(phonesRoutes);
 app.use(userRoutes);
+app.use(conversationsRoutes);
 
 app.use(notFoundHandler);
 
