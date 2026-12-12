@@ -1,3 +1,6 @@
+import createHttpError from 'http-errors';
+import { isObjectIdOrHexString } from 'mongoose';
+import { User } from '../models/user.js';
 import { FIFTEEN_MINUTES, ONE_DAY } from '../constants/time.js';
 import { Session } from '../models/session.js';
 import crypto from 'node:crypto';
@@ -35,4 +38,38 @@ export const setSessionCookies = (res, session) => {
     sameSite: 'none',
     maxAge: ONE_DAY,
   });
+};
+export const getSessionUser = async (cookies, fields = '-password') => {
+  const { sessionId, accessToken } = cookies;
+
+  if (!sessionId || !accessToken) {
+    throw createHttpError(401, 'Missing session credentials');
+  }
+
+  if (!isObjectIdOrHexString(sessionId) || typeof accessToken !== 'string') {
+    throw createHttpError(401, 'Invalid session credentials');
+  }
+
+  const session = await Session.findOne({
+    _id: sessionId,
+    accessToken,
+  }).select('userId accessTokenValidUntil');
+
+  if (!session) {
+    throw createHttpError(401, 'Session not found');
+  }
+
+  const isAccessTokenExpired = session.accessTokenValidUntil <= new Date();
+
+  if (isAccessTokenExpired) {
+    throw createHttpError(401, 'Access token expired');
+  }
+
+  const user = await User.findById(session.userId).select(fields);
+
+  if (!user) {
+    throw createHttpError(401, 'User not found');
+  }
+
+  return user;
 };
