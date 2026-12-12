@@ -7,6 +7,7 @@ import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { io as connect } from 'socket.io-client';
+import { Conversation } from '../src/models/conversation.js';
 import { Session } from '../src/models/session.js';
 import { User } from '../src/models/user.js';
 import { createSession } from '../src/services/auth.js';
@@ -95,6 +96,59 @@ test('personal rooms isolate users and track each connected device', async (t) =
 });
 
 const unauthorized = { message: 'Unauthorized', data: { code: 'UNAUTHORIZED' } };
+
+test('typing is private, transient and shared across devices', async (t) => {
+  const account = () => User.create({
+    email: randomUUID() + '@example.org',
+    password: user.password,
+  });
+  const seller = await account();
+  const outsider = await account();
+  const chat = await Conversation.create({
+    phoneId: new mongoose.Types.ObjectId(),
+    buyerId: user._id,
+    sellerId: seller._id,
+  });
+  const payload = { conversationId: chat.id };
+  const expected = { ...payload, userId: user.id };
+  const device = async (owner) => {
+    const client = await connectClient(await createSession(owner._id));
+    t.after(() => client.disconnect());
+    return client;
+  };
+  const first = await device(user);
+  const second = await device(user);
+  const recipient = await device(seller);
+  const unrelated = await device(outsider);
+  const events = [];
+  const leaks = [];
+  for (const event of ['typing:start', 'typing:stop']) {
+    recipient.on(event, (data) => events.push([event, data]));
+    for (const client of [first, second, unrelated]) {
+      client.on(event, () => leaks.push(event));
+    }
+  }
+  const emit = (client, event, data = payload) =>
+    client.timeout(3000).emitWithAck(event, data);
+  const waitForStop = () =>
+    once(recipient, 'typing:stop', { signal: AbortSignal.timeout(8000) });
+  assert.deepEqual(await emit(unrelated, 'typing:start'), { ok: false });
+  assert.deepEqual(await emit(first, 'typing:start', expected), { ok: false });
+  assert.deepEqual(await emit(first, 'typing:start', {}), { ok: false });
+  const stopped = waitForStop();
+  assert.deepEqual(await emit(first, 'typing:start'), { ok: true });
+  await emit(first, 'typing:start');
+  await emit(second, 'typing:start');
+  await emit(first, 'typing:stop');
+  second.disconnect();
+  await stopped;
+  const expired = waitForStop();
+  await emit(first, 'typing:start');
+  await expired;
+  const cycle = [['typing:start', expected], ['typing:stop', expected]];
+  assert.deepEqual(events, [...cycle, ...cycle]);
+  assert.deepEqual(leaks, []);
+});
 
 test('both transports derive identity only from the session', async () => {
   const session = await createSession(user._id);

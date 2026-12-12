@@ -283,6 +283,54 @@ test('conversation:updated matches each user’s REST summary', async (t) => {
   await check(5, 0);
 });
 
+test('message:read syncs only changed ranges across participant devices', async (t) => {
+  const chat = await openChat();
+  const first = await send(buyer, chat, 'First');
+  const second = await send(buyer, chat, 'Second');
+  const reply = await send(seller, chat, 'Reply');
+  const last = await send(buyer, chat, 'Last');
+  const other = await send(buyer, await openChat(), 'Other chat');
+  const listen = (owner) => listenForMessages(t, owner, 'message:read');
+  const sender = await listen(buyer);
+  const device = await listen(buyer);
+  const reader = await listen(seller);
+  const unrelated = await listen(outsider);
+  const read = (owner, message, status = 200) =>
+    request(owner, 'PATCH', '/' + chat + '/read', status, {
+      lastReadMessageId: message._id,
+    });
+
+  await read(outsider, last, 404);
+  await read(seller, other, 404);
+  await read(seller, second);
+  await read(seller, second);
+  await io.timeout(3000).emitWithAck('sync');
+  const readAt = (await Message.findById(first._id)).readAt.toISOString();
+  assert.equal((await Message.findById(second._id)).readAt.toISOString(), readAt);
+  assert.equal((await Message.findById(last._id)).readAt, null);
+  assert.equal((await Message.findById(reply._id)).readAt, null);
+  assert.deepEqual(sender, [{
+    conversationId: chat,
+    readerId: seller.id,
+    senderId: buyer.id,
+    lastReadMessageId: second._id,
+    lastReadMessageCreatedAt: second.createdAt,
+    readAt,
+    modifiedCount: 2,
+  }]);
+
+  await read(buyer, last);
+  await io.timeout(3000).emitWithAck('sync');
+  assert.equal(sender.length, 2);
+  assert.equal(sender[1].readerId, buyer.id);
+  assert.equal(sender[1].senderId, seller.id);
+  assert.equal(sender[1].modifiedCount, 1);
+  assert.equal(sender[1].readAt, (await Message.findById(reply._id)).readAt.toISOString());
+  assert.deepEqual(device, sender);
+  assert.deepEqual(reader, sender);
+  assert.deepEqual(unrelated, []);
+});
+
 test('a failed update rolls back the message without emitting it', async (t) => {
   const chat = await openChat();
   const inbox = await listenForMessages(t, seller);

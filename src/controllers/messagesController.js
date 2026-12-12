@@ -17,6 +17,7 @@ export const markMessagesAsRead = async (req, res) => {
   }
 
   // Use the same timestamp and ID ordering as the message history.
+  const readAt = new Date();
   const { modifiedCount } = await Message.updateMany(
     {
       conversationId,
@@ -27,11 +28,23 @@ export const markMessagesAsRead = async (req, res) => {
         { createdAt: lastSeen.createdAt, _id: { $lte: lastSeen._id } },
       ],
     },
-    { $set: { readAt: new Date() } },
+    { $set: { readAt } },
     { runValidators: true }
   );
 
-  if (modifiedCount) await notifyConversationUpdated(req, req.conversation);
+  if (modifiedCount) {
+    const io = req.app.get('io');
+    io?.to([getUserRoom(buyerId), getUserRoom(sellerId)]).emit('message:read', {
+      conversationId,
+      readerId: req.user._id,
+      senderId,
+      lastReadMessageId: lastSeen._id,
+      lastReadMessageCreatedAt: lastSeen.createdAt,
+      readAt,
+      modifiedCount,
+    });
+    await notifyConversationUpdated(req, req.conversation);
+  }
   return res.status(200).json({ modifiedCount });
 };
 
